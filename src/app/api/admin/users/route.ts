@@ -13,24 +13,34 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        createdAt: true,
-        _count: {
-          select: {
-            items: true,
-            sentMessages: true
+    const { searchParams } = new URL(request.url)
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20')))
+    const skip = (page - 1) * limit
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          createdAt: true,
+          _count: {
+            select: {
+              items: true,
+              sentMessages: true
+            }
           }
-        }
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    })
+        },
+        orderBy: {
+          createdAt: 'desc'
+        },
+        skip,
+        take: limit
+      }),
+      prisma.user.count()
+    ])
 
     // Transform the _count to match expected format
     const transformedUsers = users.map((u: any) => ({
@@ -41,7 +51,7 @@ export async function GET(request: NextRequest) {
       }
     }))
 
-    return NextResponse.json(transformedUsers)
+    return NextResponse.json({ data: transformedUsers, page, limit, total })
   } catch (error) {
     console.error('Error fetching users:', error)
     return NextResponse.json(

@@ -26,27 +26,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
 
   useEffect(() => {
-    // Check for stored user on mount
-    const storedUser = localStorage.getItem('user')
-    const storedToken = localStorage.getItem('token')
-    
-    if (storedUser && storedToken) {
+    // Check session via API (cookie-based auth)
+    async function checkSession() {
       try {
-        setUser(JSON.parse(storedUser))
+        const response = await fetch('/api/profile', {
+          credentials: 'include'
+        })
+        if (response.ok) {
+          const profile = await response.json()
+          setUser({
+            id: profile.id,
+            email: profile.email,
+            name: profile.name,
+            role: profile.role
+          })
+        }
       } catch (error) {
-        console.error('Failed to parse stored user:', error)
-        localStorage.removeItem('user')
-        localStorage.removeItem('token')
+        // Not authenticated
+      } finally {
+        setLoading(false)
       }
     }
-    setLoading(false)
+    checkSession()
   }, [])
 
   const login = async (email: string, password: string) => {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
+      body: JSON.stringify({ email, password }),
+      credentials: 'include'
     })
 
     const data = await response.json()
@@ -55,15 +64,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(data.error || 'Login failed')
     }
 
-    localStorage.setItem('user', JSON.stringify(data.user))
-    localStorage.setItem('token', data.token)
     setUser(data.user)
     router.refresh()
   }
 
-  const logout = () => {
-    localStorage.removeItem('user')
-    localStorage.removeItem('token')
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include'
+      })
+    } catch (error) {
+      // Continue with local logout even if API call fails
+    }
     setUser(null)
     router.push('/')
     router.refresh()

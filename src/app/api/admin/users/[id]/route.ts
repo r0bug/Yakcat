@@ -20,6 +20,14 @@ export async function PATCH(
     const body = await request.json()
     const { role } = body
 
+    // Validate role enum
+    if (!['ADMIN', 'STAFF', 'VENDOR'].includes(role)) {
+      return NextResponse.json(
+        { error: 'Invalid role. Must be ADMIN, STAFF, or VENDOR' },
+        { status: 400 }
+      )
+    }
+
     // Prevent admin from changing their own role
     if (id === user.id) {
       return NextResponse.json(

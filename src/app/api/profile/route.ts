@@ -53,6 +53,20 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json()
     const { name, defaultPhone, defaultLocation, defaultContactMethod } = body
 
+    // Input validation
+    if (name !== undefined && name.length > 100) {
+      return NextResponse.json({ error: 'Name must be 100 characters or less' }, { status: 400 })
+    }
+    if (defaultPhone !== undefined && defaultPhone.length > 30) {
+      return NextResponse.json({ error: 'Phone must be 30 characters or less' }, { status: 400 })
+    }
+    if (defaultLocation !== undefined && defaultLocation.length > 200) {
+      return NextResponse.json({ error: 'Location must be 200 characters or less' }, { status: 400 })
+    }
+    if (defaultContactMethod !== undefined && !['email', 'phone', 'text'].includes(defaultContactMethod)) {
+      return NextResponse.json({ error: 'Contact method must be email, phone, or text' }, { status: 400 })
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: {

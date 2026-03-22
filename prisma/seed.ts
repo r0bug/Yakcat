@@ -1,13 +1,21 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import crypto from 'crypto'
 
 const prisma = new PrismaClient()
+
+function generateRandomPassword(): string {
+  return crypto.randomBytes(12).toString('base64url').slice(0, 16)
+}
 
 async function main() {
   console.log('Seeding database...')
 
+  const adminPass = process.env.SEED_ADMIN_PASSWORD || generateRandomPassword()
+  const userPass = process.env.SEED_USER_PASSWORD || generateRandomPassword()
+
   // Create test users
-  const adminPassword = await bcrypt.hash('admin123', 10)
+  const adminPassword = await bcrypt.hash(adminPass, 10)
   const admin = await prisma.user.upsert({
     where: { email: 'admin@yakcat.com' },
     update: {},
@@ -19,7 +27,7 @@ async function main() {
     }
   })
 
-  const staffPassword = await bcrypt.hash('staff123', 10)
+  const staffPassword = await bcrypt.hash(userPass, 10)
   const staff = await prisma.user.upsert({
     where: { email: 'staff@yakcat.com' },
     update: {},
@@ -31,7 +39,7 @@ async function main() {
     }
   })
 
-  const vendorPassword = await bcrypt.hash('vendor123', 10)
+  const vendorPassword = await bcrypt.hash(userPass, 10)
   const vendor1 = await prisma.user.upsert({
     where: { email: 'john@vendor.com' },
     update: {},
@@ -60,6 +68,13 @@ async function main() {
     vendor1: vendor1.email,
     vendor2: vendor2.email
   })
+
+  if (!process.env.SEED_ADMIN_PASSWORD) {
+    console.log('Generated admin password:', adminPass)
+  }
+  if (!process.env.SEED_USER_PASSWORD) {
+    console.log('Generated user password:', userPass)
+  }
 
   // Create sample tags
   const tags = await Promise.all([

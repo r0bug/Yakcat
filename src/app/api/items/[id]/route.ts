@@ -68,6 +68,29 @@ export async function PATCH(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    // Input validation
+    if (body.title !== undefined && body.title.length > 200) {
+      return NextResponse.json({ error: 'Title must be 200 characters or less' }, { status: 400 })
+    }
+    if (body.description !== undefined && body.description.length > 5000) {
+      return NextResponse.json({ error: 'Description must be 5000 characters or less' }, { status: 400 })
+    }
+    if (body.price !== undefined && body.price !== null) {
+      const parsedPrice = parseFloat(body.price)
+      if (isNaN(parsedPrice) || parsedPrice < 0 || parsedPrice > 999999.99) {
+        return NextResponse.json({ error: 'Price must be between 0 and 999999.99' }, { status: 400 })
+      }
+    }
+    if (body.location !== undefined && body.location.length > 200) {
+      return NextResponse.json({ error: 'Location must be 200 characters or less' }, { status: 400 })
+    }
+    if (body.contactInfo !== undefined && body.contactInfo.length > 200) {
+      return NextResponse.json({ error: 'Contact info must be 200 characters or less' }, { status: 400 })
+    }
+    if (body.status !== undefined && !['AVAILABLE', 'PENDING', 'SOLD', 'REMOVED'].includes(body.status)) {
+      return NextResponse.json({ error: 'Invalid status value' }, { status: 400 })
+    }
+
     // Handle images if provided
     if (body.images && Array.isArray(body.images)) {
       // Delete existing images
