@@ -39,14 +39,8 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    // In a production app, you would send an email here
-    // For now, we'll just log the reset link
-    const resetLink = `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`
-    console.log('Password reset link:', resetLink)
-    console.log('Reset token:', resetToken)
-    
     // TODO: Implement email sending with a service like SendGrid, Resend, or AWS SES
-    // Example with a hypothetical email service:
+    // const resetLink = `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`
     // await sendEmail({
     //   to: user.email,
     //   subject: 'Password Reset Request',
@@ -59,9 +53,7 @@ export async function POST(request: NextRequest) {
     // })
 
     return NextResponse.json({
-      message: 'If an account exists with that email, password reset instructions have been sent.',
-      // In development, include the token for testing
-      ...(process.env.NODE_ENV === 'development' && { resetToken, resetLink })
+      message: 'If an account exists with that email, password reset instructions have been sent.'
     })
   } catch (error) {
     console.error('Error processing password reset:', error)

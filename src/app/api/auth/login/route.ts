@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
     // Find user
     const user = await prisma.user.findUnique({
-      where: { email }
+      where: { email: email.toLowerCase() }
     })
 
     if (!user) {
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
     // Check password
     const validPassword = await bcrypt.compare(password, user.password)
-    
+
     if (!validPassword) {
       return NextResponse.json(
         { error: 'Invalid credentials' },
@@ -39,27 +39,26 @@ export async function POST(request: Request) {
 
     // Create token
     const token = jwt.sign(
-      { 
+      {
         userId: user.id,
         email: user.email,
-        role: user.role 
+        role: user.role
       },
       JWT_SECRET,
       { expiresIn: '7d' }
     )
 
-    // Return user data and token
+    // Return user data only (no token in response body)
     const response = NextResponse.json({
       user: {
         id: user.id,
         email: user.email,
         name: user.name,
         role: user.role
-      },
-      token
+      }
     })
 
-    // Set cookie
+    // Set JWT as httpOnly cookie
     response.cookies.set('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',

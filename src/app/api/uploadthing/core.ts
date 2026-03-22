@@ -12,47 +12,39 @@ export const ourFileRouter = {
     .middleware(async ({ req }) => {
       // Get the authorization header
       const authHeader = req.headers.get('authorization');
-      
-      if (!authHeader) {
-        // For uploadthing, we might need to check cookies as well
-        const cookieHeader = req.headers.get('cookie');
-        if (cookieHeader) {
-          const cookies = Object.fromEntries(
-            cookieHeader.split('; ').map(c => c.split('='))
-          );
-          const token = cookies.token;
-          
-          if (token) {
-            try {
-              const decoded = jwt.verify(token, JWT_SECRET) as any;
-              return { userId: decoded.userId };
-            } catch (error) {
-              console.error('Cookie token verification failed:', error);
-            }
+
+      if (authHeader) {
+        const token = authHeader.replace('Bearer ', '');
+        try {
+          const decoded = jwt.verify(token, JWT_SECRET) as any;
+          return { userId: decoded.userId };
+        } catch (error) {
+          throw new UploadThingError("Invalid token");
+        }
+      }
+
+      // Check cookies as fallback
+      const cookieHeader = req.headers.get('cookie');
+      if (cookieHeader) {
+        const cookies = Object.fromEntries(
+          cookieHeader.split('; ').map(c => c.split('='))
+        );
+        const token = cookies.token;
+
+        if (token) {
+          try {
+            const decoded = jwt.verify(token, JWT_SECRET) as any;
+            return { userId: decoded.userId };
+          } catch (error) {
+            throw new UploadThingError("Invalid token");
           }
         }
-        
-        // If no auth, allow upload but with anonymous user
-        // This is needed because Uploadthing client might not send auth headers
-        console.log("No auth header, allowing anonymous upload");
-        return { userId: "anonymous" };
       }
-      
-      const token = authHeader.replace('Bearer ', '');
-      
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET) as any;
-        return { userId: decoded.userId };
-      } catch (error) {
-        console.error('Token verification failed:', error);
-        throw new UploadThingError("Invalid token");
-      }
+
+      // No valid authentication found - reject the upload
+      throw new UploadThingError("Authentication required");
     })
     .onUploadComplete(async ({ metadata, file }) => {
-      // This code RUNS ON YOUR SERVER after upload
-      console.log("Upload complete for userId:", metadata.userId);
-      console.log("file url", file.url);
-      
       // Return file data to be used on the client
       return { uploadedBy: metadata.userId };
     }),

@@ -9,32 +9,44 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const messages = await prisma.message.findMany({
-      where: {
-        recipientId: user.id
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            email: true
+    const { searchParams } = new URL(request.url)
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20')))
+    const skip = (page - 1) * limit
+
+    const [messages, total] = await Promise.all([
+      prisma.message.findMany({
+        where: {
+          recipientId: user.id
+        },
+        include: {
+          sender: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
+          },
+          recipient: {
+            select: {
+              id: true,
+              name: true,
+              email: true
+            }
           }
         },
-        recipient: {
-          select: {
-            id: true,
-            name: true,
-            email: true
-          }
-        }
-      },
-      orderBy: {
-        createdAt: 'desc'
-      }
-    })
+        orderBy: {
+          createdAt: 'desc'
+        },
+        skip,
+        take: limit
+      }),
+      prisma.message.count({
+        where: { recipientId: user.id }
+      })
+    ])
 
-    return NextResponse.json(messages)
+    return NextResponse.json({ data: messages, page, limit, total })
   } catch (error) {
     console.error('Error fetching messages:', error)
     return NextResponse.json(
@@ -52,19 +64,48 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { recipientEmail, subject, body: messageBody } = body
+    const { recipientId, recipientEmail, subject, body: messageBody } = body
 
-    if (!recipientEmail || !subject || !messageBody) {
+    if (!subject || !messageBody) {
       return NextResponse.json(
-        { error: 'All fields are required' },
+        { error: 'Subject and body are required' },
         { status: 400 }
       )
     }
 
-    // Find recipient by email
-    const recipient = await prisma.user.findUnique({
-      where: { email: recipientEmail }
-    })
+    if (!recipientId && !recipientEmail) {
+      return NextResponse.json(
+        { error: 'recipientId or recipientEmail is required' },
+        { status: 400 }
+      )
+    }
+
+    // Validate content lengths
+    if (subject.length > 200) {
+      return NextResponse.json(
+        { error: 'Subject must be 200 characters or less' },
+        { status: 400 }
+      )
+    }
+
+    if (messageBody.length > 5000) {
+      return NextResponse.json(
+        { error: 'Message body must be 5000 characters or less' },
+        { status: 400 }
+      )
+    }
+
+    // Find recipient by ID or email
+    let recipient
+    if (recipientId) {
+      recipient = await prisma.user.findUnique({
+        where: { id: recipientId }
+      })
+    } else {
+      recipient = await prisma.user.findUnique({
+        where: { email: recipientEmail }
+      })
+    }
 
     if (!recipient) {
       return NextResponse.json(
